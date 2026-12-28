@@ -3,6 +3,7 @@ package app.patches.nzbtarsier
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.string
 import app.patches.shared.Constants.COMPATIBILITY_NZBTARSIER
 
 private const val EXTENSION_CLASS = "Lapp/patches/extension/nzbtarsier/NzbKingAuth;"
