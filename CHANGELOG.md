@@ -1,3 +1,9 @@
+## [1.2.3](https://github.com/JBou/morphe-patches/compare/v1.2.2...v1.2.3) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* serve downloaded NZB via local HTTP so app logs NZBKing success ([003ec27](https://github.com/JBou/morphe-patches/commit/003ec2724b7b654f9eb3d523230139fdd7a27af5))
+
 ## [1.2.2](https://github.com/JBou/morphe-patches/compare/v1.2.1...v1.2.2) (2026-12-28)
 
 ### 🐛 Bug Fixes
