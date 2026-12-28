@@ -1,3 +1,9 @@
+## [1.2.4](https://github.com/JBou/morphe-patches/compare/v1.2.3...v1.2.4) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* upload NZB file in SABnzbd/NZBGet transmit hooks instead of sending a URL ([ebebb41](https://github.com/JBou/morphe-patches/commit/ebebb41a9939cbf5f9008e4645e310e43e6d06d6))
+
 ## [1.2.3](https://github.com/JBou/morphe-patches/compare/v1.2.2...v1.2.3) (2026-12-28)
 
 ### 🐛 Bug Fixes
