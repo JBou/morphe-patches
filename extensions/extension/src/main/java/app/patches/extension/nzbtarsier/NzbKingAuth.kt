@@ -1,0 +1,372 @@
+package app.patches.extension.nzbtarsier
+
+import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
+import android.preference.PreferenceManager
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.CookieHandler
+import java.net.CookieManager
+import java.net.CookiePolicy
+import java.net.HttpCookie
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+/**
+ * NZBKing search with login, NZBDonkey-style: the NZB is downloaded here
+ * (with the session cookie) and the file content is pushed directly to
+ * SABnzbd (addfile) / NZBGet (append, base64), because those servers
+ * cannot log in to NZBKing when the app only sends them the URL.
+ * The session cookie is cached in SharedPreferences and reused across
+ * NZBLNKs until NZBKing stops accepting it (then we sign in again once).
+ */
+object NzbKingAuth {
+
+    private fun strField(obj: Any, name: String): String? {
+        val f = obj.javaClass.getDeclaredField(name)
+        f.isAccessible = true
+        return f.get(obj)?.toString()
+    }
+
+    @JvmStatic
+    fun search(nzbLnk: Any): Any? {
+        return try {
+            val header = strField(nzbLnk, "b") ?: return null // NZBLnk.header
+            val title = strField(nzbLnk, "a")?.takeIf { it.isNotEmpty() } ?: header // NZBLnk.title
+            val password = strField(nzbLnk, "d") // NZBLnk.password
+            val linkCategory = strField(nzbLnk, "e") // NZBLnk.category
+            if (header.isEmpty()) return null
+
+            val ctx = context()
+            val prefs = ctx?.let { PreferenceManager.getDefaultSharedPreferences(it) }
+            val username = prefs?.getString("nzbking_username", null)
+            val passwordCfg = prefs?.getString("nzbking_password", null)
+            val hasCreds = !username.isNullOrEmpty() && !passwordCfg.isNullOrEmpty()
+
+            val cm = CookieManager(null, CookiePolicy.ACCEPT_ALL)
+            CookieHandler.setDefault(cm)
+            loadCookies(cm, prefs)
+
+            if (hasCreds && !hasSessionCookie(cm)) {
+                doSignIn(username!!, passwordCfg!!)
+                saveCookies(cm, prefs)
+            }
+
+            var html = httpGet("https://www.nzbking.com/?q=${urlEncode(header)}")
+            var m = matchResult(html, header)
+            if (m == null && hasCreds) {
+                // Session may have expired: sign in fresh and retry once.
+                doSignIn(username!!, passwordCfg!!)
+                saveCookies(cm, prefs)
+                html = httpGet("https://www.nzbking.com/?q=${urlEncode(header)}")
+                m = matchResult(html, header)
+            }
+            if (m == null) return null
+
+            val id = m.group(1)
+            val have = m.group(2).toFloatOrNull() ?: 1f
+            val total = (m.group(3).toFloatOrNull() ?: 1f).takeIf { it != 0f } ?: 1f
+            val health = have / total
+            val url = "https://www.nzbking.com/nzb:$id/"
+
+            val nzbBytes = httpGetBytes(url)?.takeIf { it.isNotEmpty() }
+                // Fall back to the old behaviour (URL); works when NZBKing allows anonymous downloads.
+                ?: return makeQg1(url, health)
+
+            val pushed = pushToTargets(ctx, prefs, title, password, linkCategory, header, nzbBytes, health)
+            if (pushed) {
+                // Already transmitted by us; returning null prevents the app
+                // from sending the (unfetchable) NZBKing URL to the servers again.
+                null
+            } else {
+                makeQg1(url, health)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun matchResult(html: String?, header: String): Matcher? {
+        html ?: return null
+        val quoted = Pattern.quote(header)
+        val p = Pattern.compile(
+            "<div class='search-subject'>.*?$quoted.*?/nzb:([a-f0-9]+)/.*?parts:\\s*(\\d+)\\s*/\\s*(\\d+).*?</div>",
+            Pattern.CASE_INSENSITIVE or Pattern.DOTALL,
+        )
+        p.matcher(html).let { if (it.find()) return it }
+        val p2 = Pattern.compile(
+            "/nzb:([a-f0-9]+)/.*?parts:\\s*(\\d+)\\s*/\\s*(\\d+)",
+            Pattern.CASE_INSENSITIVE or Pattern.DOTALL,
+        )
+        return p2.matcher(html).takeIf { it.find() }
+    }
+
+    // ---- cookie cache (persisted in default SharedPreferences) ----
+
+    private fun hasSessionCookie(cm: CookieManager): Boolean = try {
+        cm.cookieStore.get(URI("https://www.nzbking.com/")).any { it.name == "__Host-nzbking" }
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun loadCookies(cm: CookieManager, prefs: SharedPreferences?) {
+        val saved = prefs?.getString("nzbking_cookies", null)?.takeIf { it.isNotEmpty() } ?: return
+        try {
+            saved.split(";").forEach { part ->
+                val eq = part.indexOf('=')
+                if (eq <= 0) return@forEach
+                val c = HttpCookie(part.substring(0, eq).trim(), part.substring(eq + 1).trim())
+                c.domain = "www.nzbking.com"
+                c.path = "/"
+                c.secure = true
+                cm.cookieStore.add(URI("https://www.nzbking.com/"), c)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun saveCookies(cm: CookieManager, prefs: SharedPreferences?) {
+        prefs ?: return
+        try {
+            val cookies = cm.cookieStore.get(URI("https://www.nzbking.com/"))
+            prefs.edit()
+                .putString("nzbking_cookies", cookies.joinToString("; ") { "${it.name}=${it.value}" })
+                .apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    // ---- NZBKing sign-in ----
+
+    private fun doSignIn(username: String, password: String) {
+        val page = httpGet("https://www.nzbking.com/signin.html") ?: return
+        val csrf = Regex("name=[\"']csrfmiddlewaretoken[\"'][^>]*value=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+            .find(page)?.groupValues?.get(1)
+            ?: Regex("value=[\"']([^\"']+)[\"'][^>]*name=[\"']csrfmiddlewaretoken[\"']", RegexOption.IGNORE_CASE)
+                .find(page)?.groupValues?.get(1)
+            ?: return
+
+        val body = "csrfmiddlewaretoken=${urlEncode(csrf)}&currenturl=" +
+            "&user=${urlEncode(username)}&current-password=${urlEncode(password)}"
+
+        val conn = (URL("https://www.nzbking.com/signin/").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            instanceFollowRedirects = true
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            setRequestProperty("Origin", "https://www.nzbking.com")
+            setRequestProperty("Referer", "https://www.nzbking.com/signin.html")
+            setRequestProperty("X-Requested-With", "XMLHttpRequest")
+            setRequestProperty("User-Agent", "Mozilla/5.0")
+        }
+        val bytes = body.toByteArray(StandardCharsets.UTF_8)
+        conn.setRequestProperty("Content-Length", bytes.size.toString())
+        conn.outputStream.use { it.write(bytes) }
+        val code = conn.responseCode
+        readBytes(if (code in 200..399) conn.inputStream else conn.errorStream)
+        conn.disconnect()
+    }
+
+    // ---- direct push to targets (like NZBDonkey) ----
+
+    private fun pushToTargets(
+        ctx: Context?,
+        prefs: SharedPreferences?,
+        title: String,
+        password: String?,
+        linkCategory: String?,
+        header: String,
+        nzbBytes: ByteArray,
+        health: Float,
+    ): Boolean {
+        if (ctx == null || prefs == null) return false
+        var pushed = false
+        try {
+            val sab = ctx.getSharedPreferences("server_plugin_sabnzbd", Context.MODE_PRIVATE)
+            if (sab.getBoolean("active", false)) {
+                pushed = pushSabnzbd(sab, title, password, linkCategory, nzbBytes) || pushed
+            }
+        } catch (_: Throwable) {
+        }
+        try {
+            val get = ctx.getSharedPreferences("server_plugin_nzbget", Context.MODE_PRIVATE)
+            if (get.getBoolean("active", false)) {
+                pushed = pushNzbget(get, title, password, linkCategory, header, nzbBytes, health) || pushed
+            }
+        } catch (_: Throwable) {
+        }
+        return pushed
+    }
+
+    private fun pushSabnzbd(
+        sab: SharedPreferences,
+        title: String,
+        password: String?,
+        linkCategory: String?,
+        nzbBytes: ByteArray,
+    ): Boolean {
+        return try {
+            val host = sab.getString("host", null) ?: return false
+            val apikey = sab.getString("apikey", null) ?: return false
+            val base = host.trimEnd('/')
+            val filename = "$title.nzb"
+            val category = linkCategory?.takeIf { it.isNotEmpty() } ?: sab.getString("category", "*") ?: "*"
+            val paused = sab.getBoolean("paused", false)
+
+            val url = "$base/api?mode=addfile&output=json" +
+                "&apikey=${urlEncode(apikey)}" +
+                "&nzbname=${urlEncode(filename)}" +
+                "&cat=${urlEncode(category)}" +
+                "&priority=${if (paused) -2 else -100}" +
+                if (!password.isNullOrEmpty()) "&password=${urlEncode(password)}" else ""
+
+            val boundary = "----NzbKingAuthBoundary${System.nanoTime()}"
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Mozilla/5.0")
+                if (sab.getBoolean("rp_active", false)) {
+                    val user = sab.getString("rp_user", "") ?: ""
+                    val pass = sab.getString("rp_pass", "") ?: ""
+                    val token = Base64.encodeToString("$user:$pass".toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+                    setRequestProperty("Authorization", "Basic $token")
+                }
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            }
+            val bos = ByteArrayOutputStream()
+            bos.write("--$boundary\r\n".toByteArray(StandardCharsets.UTF_8))
+            bos.write("Content-Disposition: form-data; name=\"name\"; filename=\"$filename\"\r\n".toByteArray(StandardCharsets.UTF_8))
+            bos.write("Content-Type: text/xml\r\n\r\n".toByteArray(StandardCharsets.UTF_8))
+            bos.write(nzbBytes)
+            bos.write("\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8))
+            val body = bos.toByteArray()
+            conn.setRequestProperty("Content-Length", body.size.toString())
+            conn.outputStream.use { it.write(body) }
+            val code = conn.responseCode
+            val resp = readBytes(if (code in 200..399) conn.inputStream else conn.errorStream)
+                ?.toString(StandardCharsets.UTF_8)
+            conn.disconnect()
+            resp?.contains("\"status\":true") == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun pushNzbget(
+        get: SharedPreferences,
+        title: String,
+        password: String?,
+        linkCategory: String?,
+        header: String,
+        nzbBytes: ByteArray,
+        health: Float,
+    ): Boolean {
+        return try {
+            val host = get.getString("host", null) ?: return false
+            val base = host.trimEnd('/')
+            val category = linkCategory?.takeIf { it.isNotEmpty() } ?: get.getString("category", "") ?: ""
+            val paused = get.getBoolean("paused", false)
+            val user = get.getString("username", "") ?: ""
+            val pass = get.getString("password", "") ?: ""
+
+            val params = JSONArray().apply {
+                put("$title.nzb")
+                put(Base64.encodeToString(nzbBytes, Base64.NO_WRAP))
+                put(category)
+                put(0)
+                put(false)
+                put(paused)
+                put(header)
+                put(kotlin.math.ceil(health * 100).toInt())
+                put("Score")
+                val extra = JSONArray()
+                if (!password.isNullOrEmpty()) {
+                    extra.put(JSONObject().put("*Unpack:password", password))
+                }
+                put(extra)
+            }
+            val req = JSONObject().apply {
+                put("method", "append")
+                put("params", params)
+            }
+            val body = req.toString().toByteArray(StandardCharsets.UTF_8)
+
+            val conn = (URL(base).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("User-Agent", "Mozilla/5.0")
+                val token = Base64.encodeToString("$user:$pass".toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+                setRequestProperty("Authorization", "Basic $token")
+                setRequestProperty("Content-Length", body.size.toString())
+            }
+            conn.outputStream.use { it.write(body) }
+            val code = conn.responseCode
+            val resp = readBytes(if (code in 200..399) conn.inputStream else conn.errorStream)
+                ?.toString(StandardCharsets.UTF_8)
+            conn.disconnect()
+            resp != null && !resp.contains("\"error\":{")
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    // ---- http helpers ----
+
+    private fun httpGet(urlStr: String): String? =
+        httpGetBytes(urlStr)?.toString(StandardCharsets.UTF_8)
+
+    private fun httpGetBytes(urlStr: String): ByteArray? {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Mozilla/5.0")
+            setRequestProperty("Accept", "text/html,application/json,*/*")
+            connectTimeout = 15000
+            readTimeout = 30000
+        }
+        val code = conn.responseCode
+        val body = readBytes(if (code in 200..399) conn.inputStream else conn.errorStream)
+        conn.disconnect()
+        return if (code in 200..399) body else null
+    }
+
+    private fun readBytes(stream: java.io.InputStream?): ByteArray? {
+        stream ?: return null
+        val bos = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        stream.use { input ->
+            while (true) {
+                val n = input.read(buf)
+                if (n == -1) break
+                bos.write(buf, 0, n)
+                if (bos.size() > 5_000_000) break
+            }
+        }
+        return bos.toByteArray()
+    }
+
+    private fun urlEncode(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private fun makeQg1(url: String, health: Float): Any {
+        val cls = Class.forName("qg1")
+        val ctor = cls.getConstructor(String::class.java, Float::class.javaPrimitiveType)
+        return ctor.newInstance(url, health)
+    }
+
+    private fun context(): Context? = try {
+        val at = Class.forName("android.app.ActivityThread")
+        at.getMethod("currentApplication").invoke(null) as? Application
+    } catch (_: Throwable) {
+        null
+    }
+}
