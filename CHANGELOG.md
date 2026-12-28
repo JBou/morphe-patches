@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/JBou/morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* release Kotlin extension port ([fa01e45](https://github.com/JBou/morphe-patches/commit/fa01e4501592906a6ea1deb70de75e57dd1ea2cd))
+
 ## [1.2.0](https://github.com/JBou/morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-28)
 
 ### ✨ New Features

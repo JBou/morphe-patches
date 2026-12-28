@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T19:14:31",
-  "description": "## [1.2.0](https://github.com/JBou/morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-28)\n\n### ✨ New Features\n\n* download NZB with cookie and push file to SABnzbd/NZBGet, cache session cookies ([04abd2c](https://github.com/JBou/morphe-patches/commit/04abd2cd6c2d6b1c16dc002b8b74748dbd75a34f))",
-  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
+  "created_at": "2026-12-28T19:19:07",
+  "description": "## [1.2.1](https://github.com/JBou/morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-28)\n\n### 🐛 Bug Fixes\n\n* release Kotlin extension port ([fa01e45](https://github.com/JBou/morphe-patches/commit/fa01e4501592906a6ea1deb70de75e57dd1ea2cd))",
+  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.2.1/patches-1.2.1.mpp",
   "signature_download_url": "",
-  "version": "1.2.0"
+  "version": "1.2.1"
 }
