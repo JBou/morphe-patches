@@ -93,10 +93,16 @@ object NzbKingAuth {
             // Fall back to the old behaviour (URL); works when NZBKing allows anonymous downloads.
             nzbBytes ?: return makeQg1(url, health)
 
+            // Preferred path: serve the downloaded NZB from a short-lived local
+            // HTTP server and return that URL. The app then transmits it to
+            // SABnzbd/NZBGet (which fetch it from this device) and correctly
+            // logs NZBKing as successful. Returning null after a direct push
+            // would make the app log "no success" for NZBKing.
+            serveOnce(nzbBytes, title)?.let { return makeQg1(it, health) }
+
+            // Fallback (no reachable local address): push the file directly.
             val pushed = pushToTargets(ctx, prefs, title, password, linkCategory, header, nzbBytes, health)
             if (pushed) {
-                // Already transmitted by us; returning null prevents the app
-                // from sending the (unfetchable) NZBKing URL to the servers again.
                 null
             } else {
                 makeQg1(url, health)
@@ -185,6 +191,66 @@ object NzbKingAuth {
         val code = conn.responseCode
         readBytes(if (code in 200..399) conn.inputStream else conn.errorStream)
         conn.disconnect()
+    }
+
+    // ---- local one-shot HTTP server for the downloaded NZB ----
+
+    private fun serveOnce(nzbBytes: ByteArray, title: String): String? {
+        return try {
+            val ip = lanIp() ?: return null
+            val socket = java.net.ServerSocket(0)
+            socket.soTimeout = 180_000
+            val port = socket.localPort
+            val token = java.util.UUID.randomUUID().toString()
+            val safeTitle = title.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            Thread {
+                try {
+                    val client = socket.accept()
+                    val reader = client.getInputStream().bufferedReader()
+                    val requestLine = reader.readLine() ?: ""
+                    if (requestLine.contains("/$token")) {
+                        val out = client.getOutputStream()
+                        val header = "HTTP/1.1 200 OK\r\n" +
+                            "Content-Type: text/xml\r\n" +
+                            "Content-Disposition: attachment; filename=\"$safeTitle.nzb\"\r\n" +
+                            "Content-Length: ${nzbBytes.size}\r\n" +
+                            "Connection: close\r\n\r\n"
+                        out.write(header.toByteArray(StandardCharsets.UTF_8))
+                        out.write(nzbBytes)
+                        out.flush()
+                    }
+                    client.close()
+                } catch (_: Throwable) {
+                } finally {
+                    try { socket.close() } catch (_: Throwable) {}
+                }
+            }.apply { isDaemon = true }.start()
+            "http://$ip:$port/$token/$safeTitle.nzb"
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun lanIp(): String? {
+        return try {
+            val ifaces = java.net.NetworkInterface.getNetworkInterfaces()
+            var fallback: String? = null
+            while (ifaces.hasMoreElements()) {
+                val iface = ifaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                for (addr in iface.inetAddresses) {
+                    if (addr.isLoopbackAddress || addr !is java.net.Inet4Address) continue
+                    val ip = addr.hostAddress ?: continue
+                    fallback = ip
+                    if (ip.startsWith("192.168.") || ip.startsWith("10.") ||
+                        ip.matches(Regex("172\\.(1[6-9]|2[0-9]|3[01])\\..*"))
+                    ) return ip
+                }
+            }
+            fallback
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     // ---- direct push to targets (like NZBDonkey) ----
