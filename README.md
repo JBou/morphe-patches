@@ -1,0 +1,32 @@
+# Morphe Patches
+
+Personal Morphe patches. For my own personal use only. Use at your own risk.
+
+Add this repository as a patch source in Morphe Manager:
+
+```
+https://github.com/OWNER/morphe-patches
+```
+
+## Patches
+
+<!-- PATCHES_START EXPANDED -->
+
+## Build
+
+Needs JDK 21, the Android SDK, and a GitHub token with `read:packages` set as `gpr.user` / `gpr.key`
+in `~/.gradle/gradle.properties`.
+
+```
+./gradlew buildAndroid
+```
+
+The bundle ends up in `patches/build/libs/patches-*.mpp`. Load it in Morphe Manager or Morphe Desktop.
+
+Releases are created automatically by semantic-release (see `.releaserc` and
+`.github/workflows/release.yml`), publishing `patches-<version>.mpp` as a release asset
+and updating `patches-bundle.json`, `patches-list.json` and this README.
+
+## License
+
+[GPLv3](LICENSE). Built from the [Morphe patches template](https://github.com/MorpheApp/morphe-patches-template).
