@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/JBou/morphe-patches/compare/v1.0.3...v1.1.0) (2026-12-28)
+
+### ✨ New Features
+
+* add NZBKing username/password settings to preferences screen ([0505582](https://github.com/JBou/morphe-patches/commit/050558223c4731509e32f8a840ca5f06a0ba71dd))
+
 ## [1.0.3](https://github.com/JBou/morphe-patches/compare/v1.0.2...v1.0.3) (2026-12-28)
 
 ### 🐛 Bug Fixes
