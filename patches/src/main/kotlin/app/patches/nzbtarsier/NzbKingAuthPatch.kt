@@ -29,6 +29,28 @@ internal object SearchDispatcherFingerprint : Fingerprint(
     },
 )
 
+/** SABnzbd server request builder `Ld41;->c(NZBLnk, URLInfo)Ln6;`. */
+internal object SabTransmitFingerprint : Fingerprint(
+    definingClass = "Ld41;",
+    name = "c",
+    returnType = "Ln6;",
+    parameters = listOf(
+        "Lcom/kroegerama/nzblnk/database/NZBLnk;",
+        "Lqg1;",
+    ),
+)
+
+/** NZBGet server request builder `Lgn0;->c(NZBLnk, URLInfo)Ln6;`. */
+internal object NzbgetTransmitFingerprint : Fingerprint(
+    definingClass = "Lgn0;",
+    name = "c",
+    returnType = "Ln6;",
+    parameters = listOf(
+        "Lcom/kroegerama/nzblnk/database/NZBLnk;",
+        "Lqg1;",
+    ),
+)
+
 @Suppress("unused")
 val nzbKingAuthPatch = patch(
     name = "NZBKing auth",
@@ -44,6 +66,31 @@ val nzbKingAuthPatch = patch(
     extendWith("extensions/extension.mpe")
 
     execute {
+        // Transmit hooks: for our marker URLs (nzbking-local://<token>) the
+        // extension uploads the cached NZB file itself and returns a fake
+        // successful request, so no URL ever reaches SABnzbd/NZBGet and the
+        // app still logs the transmit as successful.
+        SabTransmitFingerprint.methodOrNull?.addInstructions(
+            0,
+            """
+            invoke-static {p1, p2}, $EXTENSION_CLASS->transmitSab(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v0
+            if-eqz v0, :sab_orig
+            return-object v0
+            :sab_orig
+            """
+        )
+        NzbgetTransmitFingerprint.methodOrNull?.addInstructions(
+            0,
+            """
+            invoke-static {p1, p2}, $EXTENSION_CLASS->transmitNzbget(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v0
+            if-eqz v0, :nzbget_orig
+            return-object v0
+            :nzbget_orig
+            """
+        )
+
         SearchDispatcherFingerprint.method.addInstructions(
             0,
             """

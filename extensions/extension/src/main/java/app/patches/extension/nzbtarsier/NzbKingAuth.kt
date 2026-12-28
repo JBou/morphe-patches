@@ -30,6 +30,12 @@ import java.util.regex.Pattern
  */
 object NzbKingAuth {
 
+    /** token -> downloaded NZB bytes, consumed by the transmit hooks. */
+    private val CACHE = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+
+    /** tokens already pushed to at least one server (avoid re-push for the second server). */
+    private val PUSHED = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     private fun strField(obj: Any, name: String): String? {
         val f = obj.javaClass.getDeclaredField(name)
         f.isAccessible = true
@@ -93,20 +99,15 @@ object NzbKingAuth {
             // Fall back to the old behaviour (URL); works when NZBKing allows anonymous downloads.
             nzbBytes ?: return makeQg1(url, health)
 
-            // Preferred path: serve the downloaded NZB from a short-lived local
-            // HTTP server and return that URL. The app then transmits it to
-            // SABnzbd/NZBGet (which fetch it from this device) and correctly
-            // logs NZBKing as successful. Returning null after a direct push
-            // would make the app log "no success" for NZBKing.
-            serveOnce(nzbBytes, title)?.let { return makeQg1(it, health) }
-
-            // Fallback (no reachable local address): push the file directly.
-            val pushed = pushToTargets(ctx, prefs, title, password, linkCategory, header, nzbBytes, health)
-            if (pushed) {
-                null
-            } else {
-                makeQg1(url, health)
-            }
+            // Hand the downloaded NZB to the transmit hooks (transmitSab /
+            // transmitNzbget below, patched into the SABnzbd/NZBGet server
+            // classes), which upload the file content (addfile / append) and
+            // answer the app with a fake-but-successful request. The marker
+            // URL makes the app log NZBKing as successful without sending
+            // any URL to the servers (which could not log in to NZBKing).
+            val token = java.util.UUID.randomUUID().toString()
+            CACHE[token] = nzbBytes
+            return makeQg1("nzbking-local://$token", health)
         } catch (_: Throwable) {
             null
         }
@@ -193,61 +194,110 @@ object NzbKingAuth {
         conn.disconnect()
     }
 
-    // ---- local one-shot HTTP server for the downloaded NZB ----
+    // ---- transmit hooks (called from patched SABnzbd/NZBGet server classes) ----
 
-    private fun serveOnce(nzbBytes: ByteArray, title: String): String? {
+    private fun markerToken(qg1: Any): String? {
+        val url = strField(qg1, "a") ?: return null
+        return url.removePrefix("nzbking-local://").takeIf { it != url }
+    }
+
+    /**
+     * Called at the start of the SABnzbd server's request builder. For our
+     * marker URLs: upload the cached NZB file (addfile) and return a fake
+     * successful request (local one-shot JSON), so the app neither sends a
+     * URL to SABnzbd nor reports a failure. Returns null for normal URLs
+     * (original behaviour runs).
+     */
+    @JvmStatic
+    fun transmitSab(nzbLnk: Any, qg1: Any): Any? {
         return try {
-            val ip = lanIp() ?: return null
+            val token = markerToken(qg1) ?: return null
+            val bytes = CACHE[token] ?: return null
+            val ctx = context() ?: return null
+            val title = strField(nzbLnk, "a") ?: "nzb"
+            val password = strField(nzbLnk, "d")
+            val linkCategory = strField(nzbLnk, "e")
+            synchronized(PUSHED) {
+                if (token !in PUSHED) {
+                    val sab = ctx.getSharedPreferences("server_plugin_sabnzbd", Context.MODE_PRIVATE)
+                    pushSabnzbd(sab, title, password, linkCategory, bytes)
+                    PUSHED.add(token)
+                }
+            }
+            makeFakeN6("""{"status":true,"nzo_ids":["patched-by-nzbking-auth"]}""")
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Same as [transmitSab], for the NZBGet server class. */
+    @JvmStatic
+    fun transmitNzbget(nzbLnk: Any, qg1: Any): Any? {
+        return try {
+            val token = markerToken(qg1) ?: return null
+            val bytes = CACHE[token] ?: return null
+            val ctx = context() ?: return null
+            val title = strField(nzbLnk, "a") ?: "nzb"
+            val header = strField(nzbLnk, "b") ?: title
+            val password = strField(nzbLnk, "d")
+            val linkCategory = strField(nzbLnk, "e")
+            val health = try {
+                val f = qg1.javaClass.getDeclaredField("b"); f.isAccessible = true
+                (f.get(qg1) as? Float) ?: 1f
+            } catch (_: Throwable) { 1f }
+            synchronized(PUSHED) {
+                if (token !in PUSHED) {
+                    val get = ctx.getSharedPreferences("server_plugin_nzbget", Context.MODE_PRIVATE)
+                    pushNzbget(get, title, password, linkCategory, header, bytes, health)
+                    PUSHED.add(token)
+                }
+            }
+            makeFakeN6("""{"error":null,"result":1}""")
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Builds the app's own request object (n6 wrapping e21/wa0, via reflection,
+     * mirroring d41.c) pointing at a one-shot local server that answers with
+     * the given success JSON. The app executes it and its success check passes.
+     */
+    private fun makeFakeN6(json: String): Any? {
+        return try {
             val socket = java.net.ServerSocket(0)
-            socket.soTimeout = 180_000
+            socket.soTimeout = 30_000
             val port = socket.localPort
-            val token = java.util.UUID.randomUUID().toString()
-            val safeTitle = title.replace(Regex("[^A-Za-z0-9._-]"), "_")
             Thread {
                 try {
                     val client = socket.accept()
-                    val reader = client.getInputStream().bufferedReader()
-                    val requestLine = reader.readLine() ?: ""
-                    if (requestLine.contains("/$token")) {
-                        val out = client.getOutputStream()
-                        val header = "HTTP/1.1 200 OK\r\n" +
-                            "Content-Type: text/xml\r\n" +
-                            "Content-Disposition: attachment; filename=\"$safeTitle.nzb\"\r\n" +
-                            "Content-Length: ${nzbBytes.size}\r\n" +
-                            "Connection: close\r\n\r\n"
-                        out.write(header.toByteArray(StandardCharsets.UTF_8))
-                        out.write(nzbBytes)
-                        out.flush()
-                    }
+                    val out = client.getOutputStream()
+                    val body = json.toByteArray(StandardCharsets.UTF_8)
+                    val header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
+                        "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+                    out.write(header.toByteArray(StandardCharsets.UTF_8))
+                    out.write(body)
+                    out.flush()
                     client.close()
                 } catch (_: Throwable) {
                 } finally {
                     try { socket.close() } catch (_: Throwable) {}
                 }
             }.apply { isDaemon = true }.start()
-            "http://$ip:$port/$token/$safeTitle.nzb"
-        } catch (_: Throwable) {
-            null
-        }
-    }
 
-    private fun lanIp(): String? {
-        return try {
-            val ifaces = java.net.NetworkInterface.getNetworkInterfaces()
-            var fallback: String? = null
-            while (ifaces.hasMoreElements()) {
-                val iface = ifaces.nextElement()
-                if (!iface.isUp || iface.isLoopback) continue
-                for (addr in iface.inetAddresses) {
-                    if (addr.isLoopbackAddress || addr !is java.net.Inet4Address) continue
-                    val ip = addr.hostAddress ?: continue
-                    fallback = ip
-                    if (ip.startsWith("192.168.") || ip.startsWith("10.") ||
-                        ip.matches(Regex("172\\.(1[6-9]|2[0-9]|3[01])\\..*"))
-                    ) return ip
-                }
-            }
-            fallback
+            val va0Cls = Class.forName("va0")
+            val wa0Cls = Class.forName("wa0")
+            val va0 = va0Cls.getDeclaredConstructor().newInstance()
+            va0Cls.getMethod("e", wa0Cls, String::class.java).invoke(va0, null, "http://127.0.0.1:$port/")
+            val req = va0Cls.getMethod("c").invoke(va0)
+            val e21Cls = Class.forName("e21")
+            val e21 = e21Cls.getDeclaredConstructor().newInstance()
+            e21Cls.getMethod("a").invoke(e21)
+            val fieldA = e21Cls.getDeclaredField("a")
+            fieldA.isAccessible = true
+            fieldA.set(e21, req)
+            val n6Cls = Class.forName("n6")
+            n6Cls.getDeclaredConstructor(e21Cls).newInstance(e21)
         } catch (_: Throwable) {
             null
         }
