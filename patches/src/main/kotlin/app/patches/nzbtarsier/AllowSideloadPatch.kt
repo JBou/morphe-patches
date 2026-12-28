@@ -47,10 +47,9 @@ private object ScheduleAppShutdownFingerprint : Fingerprint(
 )
 
 @Suppress("unused")
-val allowSideloadPatch = patch(
-    name = "Allow sideloading",
-    description = "Stops the app sending you to the Play Store on startup because it wasn't installed from " +
-        "Play. Needed for any patched build to open.",
+val disablePairipLicenseCheckPatch = patch(
+    name = "Disable PairIP license check",
+    description = "Disables the PairIP license verification check. Needed for any patched build to open.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_NZBTARSIER)
