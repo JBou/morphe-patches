@@ -1,3 +1,9 @@
+## [1.0.3](https://github.com/JBou/morphe-patches/compare/v1.0.2...v1.0.3) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* rename Allow sideloading patch to Disable PairIP license check ([1ec0ebc](https://github.com/JBou/morphe-patches/commit/1ec0ebc431cd0b816daf78f3194f417e847d7497))
+
 ## [1.0.2](https://github.com/JBou/morphe-patches/compare/v1.0.1...v1.0.2) (2026-12-28)
 
 ### 🐛 Bug Fixes
