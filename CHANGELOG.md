@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/JBou/morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-28)
+
+### ✨ New Features
+
+* download NZB with cookie and push file to SABnzbd/NZBGet, cache session cookies ([04abd2c](https://github.com/JBou/morphe-patches/commit/04abd2cd6c2d6b1c16dc002b8b74748dbd75a34f))
+
 ## [1.1.0](https://github.com/JBou/morphe-patches/compare/v1.0.3...v1.1.0) (2026-12-28)
 
 ### ✨ New Features
