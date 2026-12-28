@@ -11,6 +11,24 @@ https://github.com/JBou/morphe-patches
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
+> **[v1.0.0-dev.1](https://github.com/JBou/morphe-patches/releases/tag/v1.0.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+<details open>
+<summary>📦 NZB Tarsier&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<br>
+
+**Package name:** `com.kroegerama.nzblnk`
+
+**🎯 Supported versions:**
+
+| 2.2.0 |
+| :---: |
+
+| 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
+|----------|----------------|-----------|
+| [NZBKing auth](#nzbking-auth) | Signs in to NZBKing (CSRF + login form, credentials from the nzbking_username / nzbking_password settings) before searching, instead of searching anonymously. Without credentials it searches anonymously like before. |  |
+
+</details>
+
 <!-- PATCHES_END -->
 
 ## Build
