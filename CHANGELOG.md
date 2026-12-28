@@ -1,3 +1,9 @@
+## [1.2.2](https://github.com/JBou/morphe-patches/compare/v1.2.1...v1.2.2) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* normalize SABnzbd host/url_base and parse status response correctly ([c26cf21](https://github.com/JBou/morphe-patches/commit/c26cf21be3f8144c60ab6ee13bfd429f795b2ecb))
+
 ## [1.2.1](https://github.com/JBou/morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-28)
 
 ### 🐛 Bug Fixes

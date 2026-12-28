@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T19:19:07",
-  "description": "## [1.2.1](https://github.com/JBou/morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-28)\n\n### 🐛 Bug Fixes\n\n* release Kotlin extension port ([fa01e45](https://github.com/JBou/morphe-patches/commit/fa01e4501592906a6ea1deb70de75e57dd1ea2cd))",
-  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.2.1/patches-1.2.1.mpp",
+  "created_at": "2026-12-28T19:24:39",
+  "description": "## [1.2.2](https://github.com/JBou/morphe-patches/compare/v1.2.1...v1.2.2) (2026-12-28)\n\n### 🐛 Bug Fixes\n\n* normalize SABnzbd host/url_base and parse status response correctly ([c26cf21](https://github.com/JBou/morphe-patches/commit/c26cf21be3f8144c60ab6ee13bfd429f795b2ecb))",
+  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.2.2/patches-1.2.2.mpp",
   "signature_download_url": "",
-  "version": "1.2.1"
+  "version": "1.2.2"
 }
