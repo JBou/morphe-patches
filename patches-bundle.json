@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T19:36:22",
-  "description": "## [1.2.4](https://github.com/JBou/morphe-patches/compare/v1.2.3...v1.2.4) (2026-12-28)\n\n### 🐛 Bug Fixes\n\n* upload NZB file in SABnzbd/NZBGet transmit hooks instead of sending a URL ([ebebb41](https://github.com/JBou/morphe-patches/commit/ebebb41a9939cbf5f9008e4645e310e43e6d06d6))",
-  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.2.4/patches-1.2.4.mpp",
+  "created_at": "2026-12-28T20:10:12",
+  "description": "## [1.2.5](https://github.com/JBou/morphe-patches/compare/v1.2.4...v1.2.5) (2026-12-28)\n\n### 🐛 Bug Fixes\n\n* check-cast transmit hook results to n6 to pass verification ([13232c1](https://github.com/JBou/morphe-patches/commit/13232c11227f419167b9b536c5991773dabfbc63))",
+  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.2.5/patches-1.2.5.mpp",
   "signature_download_url": "",
-  "version": "1.2.4"
+  "version": "1.2.5"
 }

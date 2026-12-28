@@ -1,3 +1,9 @@
+## [1.2.5](https://github.com/JBou/morphe-patches/compare/v1.2.4...v1.2.5) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* check-cast transmit hook results to n6 to pass verification ([13232c1](https://github.com/JBou/morphe-patches/commit/13232c11227f419167b9b536c5991773dabfbc63))
+
 ## [1.2.4](https://github.com/JBou/morphe-patches/compare/v1.2.3...v1.2.4) (2026-12-28)
 
 ### 🐛 Bug Fixes
