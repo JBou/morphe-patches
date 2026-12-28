@@ -77,9 +77,21 @@ object NzbKingAuth {
             val health = have / total
             val url = "https://www.nzbking.com/nzb:$id/"
 
-            val nzbBytes = httpGetBytes(url)?.takeIf { it.isNotEmpty() }
-                // Fall back to the old behaviour (URL); works when NZBKing allows anonymous downloads.
-                ?: return makeQg1(url, health)
+            fun looksLikeNzb(b: ByteArray?): Boolean {
+                if (b == null || b.isEmpty()) return false
+                val head = String(b, 0, minOf(b.size, 512), StandardCharsets.UTF_8).trimStart()
+                return head.startsWith("<?xml") || head.startsWith("<nzb")
+            }
+
+            var nzbBytes = httpGetBytes(url)?.takeIf { looksLikeNzb(it) }
+            if (nzbBytes == null && hasCreds) {
+                // Got a login wall instead of the NZB: sign in fresh and retry once.
+                doSignIn(username!!, passwordCfg!!)
+                saveCookies(cm, prefs)
+                nzbBytes = httpGetBytes(url)?.takeIf { looksLikeNzb(it) }
+            }
+            // Fall back to the old behaviour (URL); works when NZBKing allows anonymous downloads.
+            nzbBytes ?: return makeQg1(url, health)
 
             val pushed = pushToTargets(ctx, prefs, title, password, linkCategory, header, nzbBytes, health)
             if (pushed) {
@@ -216,12 +228,18 @@ object NzbKingAuth {
         return try {
             val host = sab.getString("host", null) ?: return false
             val apikey = sab.getString("apikey", null) ?: return false
-            val base = host.trimEnd('/')
+            // Mirror the app's own normalization (nn0.b + d41.p): add scheme,
+            // then append the url_base segment (default "sabnzbd") and /api.
+            var base = host.trim().trimEnd('/')
+            if (!base.startsWith("http", ignoreCase = true)) base = "http://$base"
+            val urlBase = (sab.getString("url_base", null) ?: "sabnzbd").trim().trim('/')
+            if (urlBase.isNotEmpty() && !base.endsWith("/$urlBase")) base = "$base/$urlBase"
+            base = "$base/api"
             val filename = "$title.nzb"
             val category = linkCategory?.takeIf { it.isNotEmpty() } ?: sab.getString("category", "*") ?: "*"
             val paused = sab.getBoolean("paused", false)
 
-            val url = "$base/api?mode=addfile&output=json" +
+            val url = "$base?mode=addfile&output=json" +
                 "&apikey=${urlEncode(apikey)}" +
                 "&nzbname=${urlEncode(filename)}" +
                 "&cat=${urlEncode(category)}" +
@@ -255,7 +273,8 @@ object NzbKingAuth {
             val resp = readBytes(if (code in 200..399) conn.inputStream else conn.errorStream)
                 ?.toString(StandardCharsets.UTF_8)
             conn.disconnect()
-            resp?.contains("\"status\":true") == true
+            // SABnzbd answers e.g. {"status": true, "nzo_ids": [...]} (note the space).
+            resp?.let { runCatching { JSONObject(it).optBoolean("status", false) }.getOrDefault(false) } == true
         } catch (_: Throwable) {
             false
         }
@@ -272,7 +291,8 @@ object NzbKingAuth {
     ): Boolean {
         return try {
             val host = get.getString("host", null) ?: return false
-            val base = host.trimEnd('/')
+            var base = host.trim().trimEnd('/')
+            if (!base.startsWith("http", ignoreCase = true)) base = "http://$base"
             val category = linkCategory?.takeIf { it.isNotEmpty() } ?: get.getString("category", "") ?: ""
             val paused = get.getBoolean("paused", false)
             val user = get.getString("username", "") ?: ""
@@ -314,7 +334,7 @@ object NzbKingAuth {
             val resp = readBytes(if (code in 200..399) conn.inputStream else conn.errorStream)
                 ?.toString(StandardCharsets.UTF_8)
             conn.disconnect()
-            resp != null && !resp.contains("\"error\":{")
+            resp?.let { runCatching { JSONObject(it).isNull("error") }.getOrDefault(false) } == true
         } catch (_: Throwable) {
             false
         }
