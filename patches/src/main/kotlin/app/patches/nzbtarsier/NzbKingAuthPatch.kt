@@ -39,6 +39,8 @@ val nzbKingAuthPatch = patch(
 ) {
     compatibleWith(COMPATIBILITY_NZBTARSIER)
 
+    dependsOn(nzbKingSettingsResourcePatch)
+
     extendWith("extensions/extension.mpe")
 
     execute {
