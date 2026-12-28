@@ -5,7 +5,7 @@ Personal Morphe patches. For my own personal use only. Use at your own risk.
 Add this repository as a patch source in Morphe Manager:
 
 ```
-https://github.com/OWNER/morphe-patches
+https://github.com/JBou/morphe-patches
 ```
 
 ## Patches
@@ -30,3 +30,4 @@ and updating `patches-bundle.json`, `patches-list.json` and this README.
 ## License
 
 [GPLv3](LICENSE). Built from the [Morphe patches template](https://github.com/MorpheApp/morphe-patches-template).
+

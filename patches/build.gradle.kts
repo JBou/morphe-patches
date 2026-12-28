@@ -4,7 +4,7 @@ patches {
     about {
         name = "Morphe Patches"
         description = "Personal Morphe patches."
-        source = "https://github.com/OWNER/morphe-patches.git"
+        source = "https://github.com/JBou/morphe-patches.git"
         author = "JBou"
         contact = "na"
         website = "na"
@@ -59,3 +59,4 @@ tasks.register<JavaExec>("tryPatches") {
         providers.gradleProperty("out").getOrElse(layout.buildDirectory.dir("try-patches").get().asFile.path),
     )
 }
+
