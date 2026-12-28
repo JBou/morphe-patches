@@ -1,3 +1,9 @@
+## [1.0.2](https://github.com/JBou/morphe-patches/compare/v1.0.1...v1.0.2) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* disable all PairIP license entry points like kondratjev patch ([660e048](https://github.com/JBou/morphe-patches/commit/660e0485e652d91e3fe2067be350da961d0a33e0))
+
 ## [1.0.1](https://github.com/JBou/morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-28)
 
 ### 🐛 Bug Fixes
