@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/JBou/morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* bypass PairIP license check so patched builds can start ([e8d0435](https://github.com/JBou/morphe-patches/commit/e8d04352e6b14c3abf1fe916e6d26fd4ff525d8e))
+
 ## 1.0.0 (2026-12-28)
 
 ### ✨ New Features

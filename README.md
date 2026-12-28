@@ -11,9 +11,9 @@ https://github.com/JBou/morphe-patches
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.0.0](https://github.com/JBou/morphe-patches/releases/tag/v1.0.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;1 patches total
+> **[v1.0.1](https://github.com/JBou/morphe-patches/releases/tag/v1.0.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;2 patches total
 <details open>
-<summary>📦 NZB Tarsier&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<summary>📦 NZB Tarsier&nbsp;&nbsp;•&nbsp;&nbsp;2 patches</summary>
 <br>
 
 **Package name:** `com.kroegerama.nzblnk`
@@ -25,6 +25,7 @@ https://github.com/JBou/morphe-patches
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
+| [Allow sideloading](#allow-sideloading) | Stops the app sending you to the Play Store on startup because it wasn't installed from Play. Needed for any patched build to open. |  |
 | [NZBKing auth](#nzbking-auth) | Signs in to NZBKing (CSRF + login form, credentials from the nzbking_username / nzbking_password settings) before searching, instead of searching anonymously. Without credentials it searches anonymously like before. |  |
 
 </details>
