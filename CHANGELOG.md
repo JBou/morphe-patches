@@ -1,1 +1,14 @@
+## 1.0.0 (2026-12-28)
+
+### ✨ New Features
+
+* initial Morphe patches with NZB Tarsier NZBKing auth ([0a7568b](https://github.com/JBou/morphe-patches/commit/0a7568bb5e2bb1019402c9059b394bc8334cbb58))
+
+### 🐛 Bug Fixes
+
+* add package-lock.json for node cache ([ee85d8b](https://github.com/JBou/morphe-patches/commit/ee85d8b5ec4ebcd5edc7b8365edb03aa0f9ad5c5))
+* add PATCHES_END marker to README ([2cf5440](https://github.com/JBou/morphe-patches/commit/2cf5440213720f4787cda5e7ab0150406226003c))
+* import string fingerprint filter ([ae3c331](https://github.com/JBou/morphe-patches/commit/ae3c331a1f2bb0c7ecdde39d2c5e36a428df696f))
+* make gradlew executable ([ee8ce60](https://github.com/JBou/morphe-patches/commit/ee8ce601ca64589f42de70ec2864944d726597b4))
+
 # Changelog

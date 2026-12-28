@@ -1,4 +1,40 @@
 {
+  "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
   "version": "1.0.0",
-  "patches": []
+  "patches": [
+    {
+      "name": "NZBKing auth",
+      "description": "Signs in to NZBKing (CSRF + login form, credentials from the nzbking_username / nzbking_password settings) before searching, instead of searching anonymously. Without credentials it searches anonymously like before.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.kroegerama.nzblnk",
+          "name": "NZB Tarsier",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#8B4513",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2.2.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    }
+  ]
 }
