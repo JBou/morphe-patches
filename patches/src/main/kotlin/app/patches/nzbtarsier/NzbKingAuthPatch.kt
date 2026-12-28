@@ -76,6 +76,7 @@ val nzbKingAuthPatch = patch(
             invoke-static {p1, p2}, $EXTENSION_CLASS->transmitSab(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
             move-result-object v0
             if-eqz v0, :sab_orig
+            check-cast v0, Ln6;
             return-object v0
             :sab_orig
             """
@@ -86,6 +87,7 @@ val nzbKingAuthPatch = patch(
             invoke-static {p1, p2}, $EXTENSION_CLASS->transmitNzbget(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
             move-result-object v0
             if-eqz v0, :nzbget_orig
+            check-cast v0, Ln6;
             return-object v0
             :nzbget_orig
             """
