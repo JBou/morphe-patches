@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T20:10:12",
-  "description": "## [1.2.5](https://github.com/JBou/morphe-patches/compare/v1.2.4...v1.2.5) (2026-12-28)\n\n### 🐛 Bug Fixes\n\n* check-cast transmit hook results to n6 to pass verification ([13232c1](https://github.com/JBou/morphe-patches/commit/13232c11227f419167b9b536c5991773dabfbc63))",
-  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.2.5/patches-1.2.5.mpp",
+  "created_at": "2026-12-31T13:59:14",
+  "description": "## [1.3.0](https://github.com/JBou/morphe-patches/compare/v1.2.5...v1.3.0) (2026-12-31)\n\n### ✨ New Features\n\n* limit NZBKing auth patch to 2.2.0, enable PairIP patch for 2.3.0 ([1c6f408](https://github.com/JBou/morphe-patches/commit/1c6f4088880a99085dc43a496eac77c29b3fafef))",
+  "download_url": "https://github.com/JBou/morphe-patches/releases/download/v1.3.0/patches-1.3.0.mpp",
   "signature_download_url": "",
-  "version": "1.2.5"
+  "version": "1.3.0"
 }

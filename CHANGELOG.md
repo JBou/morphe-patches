@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/JBou/morphe-patches/compare/v1.2.5...v1.3.0) (2026-12-31)
+
+### ✨ New Features
+
+* limit NZBKing auth patch to 2.2.0, enable PairIP patch for 2.3.0 ([1c6f408](https://github.com/JBou/morphe-patches/commit/1c6f4088880a99085dc43a496eac77c29b3fafef))
+
 ## [1.2.5](https://github.com/JBou/morphe-patches/compare/v1.2.4...v1.2.5) (2026-12-28)
 
 ### 🐛 Bug Fixes
