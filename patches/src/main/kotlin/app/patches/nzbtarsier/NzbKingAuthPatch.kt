@@ -4,7 +4,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.patches.shared.Constants.COMPATIBILITY_NZBTARSIER
+import app.patches.shared.Constants.COMPATIBILITY_NZBTARSIER_2_2_0
 
 private const val EXTENSION_CLASS = "Lapp/patches/extension/nzbtarsier/NzbKingAuth;"
 
@@ -59,7 +59,7 @@ val nzbKingAuthPatch = patch(
         "searching anonymously. Without credentials it searches anonymously like before.",
     default = true
 ) {
-    compatibleWith(COMPATIBILITY_NZBTARSIER)
+    compatibleWith(COMPATIBILITY_NZBTARSIER_2_2_0)
 
     dependsOn(nzbKingSettingsResourcePatch)
 
